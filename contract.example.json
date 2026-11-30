@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "request": "Reemplaza con el pedido exacto del usuario.",
+  "objective": "Describe el resultado acordado y sus límites.",
+  "tasks": [
+    {
+      "id": "T-1",
+      "criteria": [
+        {
+          "id": "C-01",
+          "text": "Describe el comportamiento verificable esperado."
+        }
+      ],
+      "tests": [
+        [
+          "python3",
+          "-m",
+          "unittest",
+          "discover"
+        ]
+      ],
+      "ui": false,
+      "review_profile": "focused"
+    }
+  ]
+}

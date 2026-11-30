@@ -1,0 +1,17 @@
+# Hereda Standard del runtime activo de DSH, sin extensiones personales.
+- id: factory-standard
+  name: ./inherit-standard.js
+  config:
+    patches:
+      - id: compaction-basic
+        config:
+          auto: true
+          thresholdRatio: 0.20
+          retainRatio: 0.05
+          compactionRetries: 1
+- id: factory-prompt
+  name: ./factory-prompt-v11.js
+- id: factory-goal-guard
+  name: ./factory-goal-guard-v6.js
+- id: factory-stop-guard
+  name: ./factory-stop-guard-v9.js

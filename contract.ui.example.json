@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "request": "Texto verbatim del pedido del usuario (citalo; no lo resumas). Las aclaraciones que pidió antes de inscribir van en clarifications.",
+  "objective": "Objetivo derivado del pedido: qué queda resuelto y qué queda fuera de alcance.",
+  "tasks": [
+    {
+      "id": "T-1",
+      "criteria": [
+        {
+          "id": "C-01",
+          "text": "Criterio verificable, con comportamiento concreto y verificación."
+        }
+      ],
+      "tests": [
+        [
+          "bash",
+          "scripts/test-ejemplo.sh"
+        ]
+      ],
+      "ui": true,
+      "creative_direction": "specs/visual/creative-direction.json",
+      "screenshots": [
+        "e2e/shots/anchor-desktop.png",
+        "e2e/shots/anchor-mobile.png"
+      ],
+      "capture": [
+        [
+          "node",
+          "e2e/anchor-audit.mjs",
+          "--capture"
+        ]
+      ],
+      "visual_criteria": [
+        "C-01"
+      ]
+    }
+  ]
+}
