@@ -1,4 +1,7 @@
-// v9 (27-nov, mejoras de clasificación): candados v8 intactos + (1) los
+import {readonlyShell} from './factory-shell-read-v1.js'
+import {fileURLToPath} from 'node:url'
+const factoryCli=fileURLToPath(new URL('./factory.py',import.meta.url))
+// v9 (27-nov, lecciones del buscador IA): candados v8 intactos + (1) los
 // comandos nuevos de factory.py se clasifican (audit-data lectura; test y
 // publish mutantes con work-id propio), (2) gate de piloto: un contrato que
 // declara rollout_gate no puede publicar sin veredicto PASS y vigente (≤72 h)
@@ -10,7 +13,7 @@ import {existsSync,readdirSync,readFileSync,realpathSync,statSync} from 'node:fs
 export const name='software-factory-stop-guard'
 const installed=new WeakSet()
 
-const PUBLISH_RE=/(git\s+push|gh\s+workflow\s+run|gh\s+release\s+create|deploy\/(?:deploy|setup-vps|rollback)\.sh|setup-vps\.sh)/
+const PUBLISH_RE=/(git\s+push|gh\s+workflow\s+run|gh\s+release\s+create|todopos-deploy|deploy\/(?:deploy|setup-vps|rollback)\.sh|setup-vps\.sh)/
 const COMMIT_RE=/git\s+(commit|amend)/
 const WRITE_MARK_RE=/(sed\s+(?:-i|--in-place)|\btee\s+|\btouch\s+|\binstall\s+|\bcp\s+|\bmv\s+|\brm\s+|cat\s+>{1,2}\s*\S|>>?\s*[\w./"'@%-]|python3?\s+(?:-c|-|<<)|write_text\(|open\([^)]*['"]w['"])/
 // Despliegue real vs consulta de despliegue (ronda 8): status/logs/health/
@@ -18,7 +21,8 @@ const WRITE_MARK_RE=/(sed\s+(?:-i|--in-place)|\btee\s+|\btouch\s+|\binstall\s+|\
 const DEPLOY_READONLY=new Set(['status','logs','health','verify-backup','list','help','version'])
 function deploysProduction(command){
  if(!PUBLISH_RE.test(command))return false
- return true
+ const sub=[...command.matchAll(/todopos-deploy\s+([A-Za-z_-]+)/g)].map(m=>m[1])
+ return sub.length?sub.some(s=>!DEPLOY_READONLY.has(s)):true
 }
 // Destinos de escritura de un heredoc de python (ronda 8): literales en
 // open()/write_text() y variables asignadas con ruta literal antes de open(var).
@@ -79,12 +83,14 @@ function codeWriteTargets(command,cwd){
 
 // Protege controles sellados frente a modificaciones directas accidentales.
 // La fábrica sigue siendo responsable de sus propias escrituras y auditoría.
-const CONTROL_PATH_RE=/(?:^|[\s"'=\/])\.software-factory\/(?:work\/[^/\s"']+\/)?(?:scope\.json|scope-history(?:\/[^\s"']*)?|report\.json|runs(?:\/[^\s"']*)?|owner\.json)(?:$|[\s"';|&])/;
+const CONTROL_PATH_RE=/(?:^|[\s"'=\/])\.software-factory\/(?:work\/[^/\s"']+\/)?(?:backlog(?:\/[^\s"']*)?|orchestration(?:\/[^\s"']*)?|scope\.json|scope-history(?:\/[^\s"']*)?|report\.json|runs(?:\/[^\s"']*)?|preflight(?:\/[^\s"']*)?|baselines(?:\/[^\s"']*)?|baseline\.json|baseline-test-revision\.json|baseline-test-revisions(?:\/[^\s"']*)?|owner\.json)(?:$|[\s"';|&])/;
 function protectedControlPath(path){
  const p=String(path||'').replace(/\\/g,'/')
  return CONTROL_PATH_RE.test(p)
 }
 function directControlMutation(command,workdir){
+ // Redirecciones de descriptores y descarte de stderr no mutan evidencia.
+ command=command.replace(/\b[012]?>&[012]|\b[012]?>\s*\/dev\/null/g,'')
  // Una redirección simple a un destino externo tampoco modifica el origen.
  const copyOut=command.match(/^\s*cat\s+[^\s;&|<>`$()]+\s*>{1,2}\s*([^\s;&|<>`$()]+)\s*$/)
  if(copyOut){
@@ -101,7 +107,7 @@ function directControlMutation(command,workdir){
  if(!write.test(command))return false
  if(CONTROL_PATH_RE.test(command))return true
  const nested=/\.software-factory\/(?:work\/[^/\s'"]+\/?)?$/.test(String(workdir||'').replace(/\\/g,'/')) || /\bcd\s+["']?[^;&|]*\.software-factory(?:\/work\/[^\s;&|"']+)?["']?\s*(?:&&|;)/.test(command)
- if(nested && /\b(?:scope\.json|scope-history|owner\.json|report\.json|runs)\b/.test(command))return true
+ if(nested && /\b(?:orchestration(?:\/[^\s"']*)?|scope\.json|scope-history|owner\.json|report\.json|runs)\b/.test(command))return true
  // No permitir eliminar el contenedor completo de pruebas/alcances.
  return /\b(?:rm|mv)\s+[^\n;&|]*\.software-factory(?:\/work(?:\/[^/\s"';|&]+)?)?(?:\s|["';|&]|$)/.test(command)
 }
@@ -141,7 +147,7 @@ export function rolloutGateBlocked(cwd,workId){
  if(verdict.status!=='pass')
   return 'La unidad declara rollout_gate ('+gate+') y el veredicto del piloto es '+String(verdict.status)+': no se amplía tráfico con FAIL. Razones: '+JSON.stringify(verdict.reasons||[]).slice(0,300)+'. Corrige, vuelve a correr el piloto y reevalúa.'
  let ageMs=0
- try{ageMs=Date.now()-statSync(verdictPath).mtimeMs}catch{ageMs=Infinity}
+ try{ageMs=Date.now()-Math.floor(statSync(verdictPath).mtimeMs)}catch{ageMs=Infinity}
  if(ageMs<0||ageMs>72*3600*1000)
   return 'La unidad declara rollout_gate ('+gate+') pero el veredicto PASS tiene fecha futura o más de 72 h: vuelve a correr el piloto contra producción y reevalúa antes de publicar.'
  return undefined
@@ -195,6 +201,7 @@ function findRegisteredWork(agent,base){
 export function bashReason(execution){
  const agent=execution.agent
  if(!root(agent)||execution.name!=='bash')return undefined
+ if(!execution.agent?.session?.header?.parentSession&&readonlyShell(execution.arguments?.command||''))return
  const command=execution.arguments?.command||''
  if(!command)return undefined
  if(directControlMutation(command,execution.arguments?.workdir))return sealedMsg((command.match(CONTROL_PATH_RE.source)||[])[0]||'')
@@ -203,10 +210,10 @@ export function bashReason(execution){
 
  // 1) Comandos de fábrica: consultas de diagnóstico libres;
  // acciones mutantes exigen --work-id exclusivo de esta sesión.
- const invocation=command.match(/(?:^|[;&|\n])\s*(?:python3?\s+)?["']?(?:[\w./-]*\/)?factory\.py["']?\s+(status|check|fingerprint|estimate|usage|watch|gc|init-scope|revise-scope|restore-scope|end-work|cancel|annotate|evaluate|verify-goal|verify|audit-data|test|publish)\b/)
+ const invocation=command.match(/(?:^|[;&|\n])\s*(?:python3?\s+)?["']?(?:[\w./-]*\/)?factory\.py["']?\s+(status|check|fingerprint|estimate|usage|metrics|watch|gc|init-scope|revise-scope|restore-scope|end-work|cancel|annotate|evaluate|verify-goal|verify|audit-data|test|publish)\b/)
  if(invocation&&!/--help\b/.test(command)){
   const action=invocation[1]
-  const readonlyCmd=['status','check','fingerprint','estimate','usage','watch','gc','audit-data'].includes(action)
+  const readonlyCmd=['status','check','fingerprint','estimate','usage','metrics','watch','gc','audit-data'].includes(action)
   if(!readonlyCmd){
    if(['stop','limited'].includes(mode)&&!/\b(?:end-work|cancel|annotate)\b/.test(command))
     return 'El pedido actual es pregunta, documentación o una orden de parar. Responde o registra los pendientes y termina; no ejecutes fábrica, migraciones ni reparaciones del gate para este pedido.'
@@ -263,7 +270,7 @@ export function apply(ctx){
     agent.ctx.inject(['tools','systemPrompt'],scope=>{
      scope.tools.guard(execution=>writeReason(execution)||bashReason(execution))
      const prefix=workPrefix(agent)
-     scope.systemPrompt.section({name:'preset:software-factory-work',order:111,text:'CONTROLES DE ESTA SESIÓN: si hay una implementación autorizada, usa --work-id '+(prefix?prefix+'<nombre-corto-del-trabajo>':'<ID-no-disponible: no actives la fábrica>')+' en todos los comandos de fábrica. Contrato: .software-factory/work/<work-id>/contract.json. Publicar (git push, deploy) exige evaluate --global y verify-goal aprobados para ese work-id. Escribir código sin alcance inscrito está bloqueado. Estado: python3 <ruta-del-preset>/factory.py status --repo <repo>. Espera de evaluaciones: factory.py watch --work-id <id>. Archivos sellados → comando oficial: contract.json → init-scope (nuevo) o revise-scope (cambiar alcance); scope.json/scope-history → status (ver) o restore-scope (restaurar); report.json/runs → status (ver) o annotate (evidencia); owner.json → end-work o gc. NO edites ninguno a mano. Antes de un push revisa con status que el commit coincide con la última evaluación; si commiteaste después de evaluar, reevalúa sobre el commit. Edita archivos solo con las herramientas write/edit y SIEMPRE después de leerlos: si el guard dice "file has not been read" o "file changed since it was read", lee el archivo completo y reintenta; no uses sed -i ni heredocs para esquivarlo. Publicar con todas las validaciones: factory.py publish --work-id <id> --repo <checkout> [--branch main] (nunca fuerza). Desarrollo barato: factory.py test --work-id <id> (pruebas sin jueces ni reporte). Datos: factory.py audit-data --repo <repo> (inventario y drift de fuentes; gate con --fail-on-violation) y factory.py golden-add --set <ruta> --q "..." --group <grupo> (toda queja real del dueño entra al set dorado). Mantenimiento de locks/reservas/checkouts: factory.py gc (libera huérfanas con gc --reclaim-hours N --apply). Preguntas y anotaciones de pendientes terminan sin evaluar ni migrar contratos.'})
+     scope.systemPrompt.section({name:'preset:software-factory-work',order:111,text:'CONTROLES DE ESTA SESIÓN: si hay una implementación autorizada, usa --work-id '+(prefix?prefix+'<nombre-corto-del-trabajo>':'<ID-no-disponible: no actives la fábrica>')+' en todos los comandos de fábrica. Contrato: .software-factory/work/<work-id>/contract.json. Publicar (git push, deploy) exige evaluate --global y verify-goal aprobados para ese work-id. Escribir código sin alcance inscrito está bloqueado. Estado: python3 '+factoryCli+' status --repo <repo>. Espera de evaluaciones: factory.py watch --work-id <id>. Archivos sellados → comando oficial: contract.json → init-scope (nuevo) o revise-scope (cambiar alcance); scope.json/scope-history → status (ver) o restore-scope (restaurar); report.json/runs → status (ver) o annotate (evidencia); owner.json → end-work o gc. NO edites ninguno a mano. Antes de un push revisa con status que el commit coincide con la última evaluación; si commiteaste después de evaluar, reevalúa sobre el commit. Edita archivos solo con las herramientas write/edit y SIEMPRE después de leerlos: si el guard dice "file has not been read" o "file changed since it was read", lee el archivo completo y reintenta; no uses sed -i ni heredocs para esquivarlo. Publicar con todas las validaciones: factory.py publish --work-id <id> --repo <checkout> [--branch main] (nunca fuerza). Desarrollo barato: factory.py test --work-id <id> (pruebas sin jueces ni reporte). Datos: factory.py audit-data --repo <repo> (inventario y drift de fuentes; gate con --fail-on-violation) y factory.py golden-add --set <ruta> --q "..." --group <grupo> (toda queja real del dueño entra al set dorado). Mantenimiento de locks/reservas/checkouts: factory.py gc (libera huérfanas con gc --reclaim-hours N --apply). Preguntas y anotaciones de pendientes terminan sin evaluar ni migrar contratos.'})
     })
    }
    observe(agent,messages||[])

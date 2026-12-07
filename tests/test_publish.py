@@ -62,7 +62,7 @@ class Publish(unittest.TestCase):
 
     def test_nunca_fuerza_y_usa_head_a_rama(self):
         src = Path(FACTORY).read_text()
-        self.assertIn("'HEAD:refs/heads/{branch}'", src)
+        self.assertIn("'{local_head}:refs/heads/{branch}'", src)
         self.assertNotIn("push', '--force", src)
         self.assertNotIn("'--force-with-lease'", src)
 

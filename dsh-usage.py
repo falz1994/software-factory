@@ -58,7 +58,10 @@ def main():
   ap.error('ID o carpeta inválidos')
  try:
   entries={};warnings=[]
-  for p in root.glob('*/session.v3.jsonl.zstd'):
+  latest={}
+  for g in ('*/session.v3.jsonl.zstd','*/session.v4.jsonl.zstd'):
+   for q in root.glob(g):latest[q.parent]=q
+  for p in sorted(latest.values(),key=lambda q:q.parent.name):
    try:h=header(p)
    except (OSError,ValueError,json.JSONDecodeError,UnicodeError):warnings.append(p.parent.name);continue
    if h['id'] in entries:raise ValueError('ID de sesión duplicado: '+h['id'])

@@ -1,4 +1,16 @@
-# Hereda Standard del runtime activo de DSH, sin extensiones personales.
+# Software Factory — composición para DSH (Cordis).
+# Hereda el preset `standard` del runtime activo de DSH, sin extensiones
+# personales ni credenciales. El flujo de trabajo vive en AGENTS.md y
+# factory-prompt; los guards protegen fin de objetivo, escrituras y equipo.
+#
+# Historia condensada: v12 ejecutor seleccionable y jueces por Command Code u
+# OpenCode Go; v13 pruebas Bash estrictas; v14 preservación; v16 reservas
+# locales; v21 orquestador con ejecutores aislados; v26 recuperación de
+# reservas; v29 paridad con gates de CI y ergonomía anti-ciclos; v31 fix del
+# guard de equipo (argv entrecomillado); v33 material de juez que escala con
+# diffs grandes (FACTORY_JUDGE_DIFF_LIMIT / FACTORY_JUDGE_TIMEOUT); v33.1
+# recuperación de reservas en sesiones v4; v33.2 el material del juez de
+# objetivo conserva las revisiones por rol ante diffs grandes.
 - id: factory-standard
   name: ./inherit-standard.js
   config:
@@ -10,8 +22,10 @@
           retainRatio: 0.05
           compactionRetries: 1
 - id: factory-prompt
-  name: ./factory-prompt-v11.js
+  name: ./factory-prompt-v30.js
 - id: factory-goal-guard
   name: ./factory-goal-guard-v6.js
 - id: factory-stop-guard
-  name: ./factory-stop-guard-v9.js
+  name: ./factory-stop-guard-v13.js
+- id: factory-orchestrator
+  name: ./factory-orchestrator-v8.js

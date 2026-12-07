@@ -1,0 +1,113 @@
+{
+  "max_workers": 2,
+  "tasks": [
+    {
+      "id": "DOC-A",
+      "title": "Guía informativa A",
+      "analysis": "EJEMPLO: sustituir por inspección real de lectores, enlaces y recursos; confirmar independencia respecto al otro pendiente.",
+      "write_paths": [
+        "docs/guia-a.md"
+      ],
+      "read_paths": [],
+      "resources": [
+        {
+          "name": "document:guia-a",
+          "mode": "write"
+        }
+      ],
+      "depends_on": [],
+      "dev_commands": [],
+      "contract": {
+        "version": 1,
+        "planning_version": 20,
+        "delivery_id": "DOC-A",
+        "request": "Sustituir por pedido literal de la guía A",
+        "objective": "Corrección informativa de la guía A",
+        "preservation_mode": "light",
+        "light_reason": "Solo cambia texto informativo; sustituir por el motivo concreto.",
+        "light_paths": [
+          "docs/guia-a.md"
+        ],
+        "tasks": [
+          {
+            "id": "DOC-A",
+            "review_profile": "focused",
+            "risk_level": "low",
+            "risk_reason": "Texto informativo sin efecto en ejecución, instrucciones de agentes ni despliegue.",
+            "criteria": [
+              {
+                "id": "DOC-C1",
+                "text": "La guía incluye el objetivo acordado; sustituir el criterio y la comprobación por el caso real.",
+                "evidence_tests": [
+                  0
+                ]
+              }
+            ],
+            "tests": [
+              [
+                "python3",
+                "-c",
+                "from pathlib import Path; assert \"Objetivo\" in Path('docs/guia-a.md').read_text()"
+              ]
+            ],
+            "ui": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "DOC-B",
+      "title": "Guía informativa B",
+      "analysis": "EJEMPLO: sustituir por inspección real de lectores, enlaces y recursos; confirmar independencia respecto al otro pendiente.",
+      "write_paths": [
+        "docs/guia-b.md"
+      ],
+      "read_paths": [],
+      "resources": [
+        {
+          "name": "document:guia-b",
+          "mode": "write"
+        }
+      ],
+      "depends_on": [],
+      "dev_commands": [],
+      "contract": {
+        "version": 1,
+        "planning_version": 20,
+        "delivery_id": "DOC-B",
+        "request": "Sustituir por pedido literal de la guía B",
+        "objective": "Corrección informativa de la guía B",
+        "preservation_mode": "light",
+        "light_reason": "Solo cambia texto informativo; sustituir por el motivo concreto.",
+        "light_paths": [
+          "docs/guia-b.md"
+        ],
+        "tasks": [
+          {
+            "id": "DOC-B",
+            "review_profile": "focused",
+            "risk_level": "low",
+            "risk_reason": "Texto informativo sin efecto en ejecución, instrucciones de agentes ni despliegue.",
+            "criteria": [
+              {
+                "id": "DOC-C1",
+                "text": "La guía incluye el objetivo acordado; sustituir el criterio y la comprobación por el caso real.",
+                "evidence_tests": [
+                  0
+                ]
+              }
+            ],
+            "tests": [
+              [
+                "python3",
+                "-c",
+                "from pathlib import Path; assert \"Objetivo\" in Path('docs/guia-b.md').read_text()"
+              ]
+            ],
+            "ui": false
+          }
+        ]
+      }
+    }
+  ]
+}

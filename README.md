@@ -2,6 +2,8 @@
 
 Preset en español para organizar implementaciones con alcance sellado, pruebas y revisión por jueces de IA. Dirigido a agentes de programación que usan DeepSeek Harness (DSH) con el sistema de presets Cordis. Lee [AGENTS.md](AGENTS.md) para el procedimiento de trabajo.
 
+Esta copia pública se sincroniza desde una instalación privada y solo lleva los archivos portables del preset: la versión del flujo es **v33.2** (sincronización del 2026-12-07); el registro completo de versiones vive en la instalación privada.
+
 ## Cómo trabaja la fábrica
 
 La fábrica organiza una implementación en fases con evidencia para decidir si puede cerrarse o publicarse:
@@ -29,7 +31,7 @@ Los jueces visuales reciben capturas; los de texto reciben evidencia y los vered
 
 ### Modelos usados
 
-La configuración y los registros históricos revisados documentan el uso de **GLM 5.3 Flash** (`glm-5.3-flash`) mediante **OpenCode Go** para los jueces. El código actual exige ese modelo y proveedor, sin alternativa automática. También se documentó una configuración en la que el agente principal usaba GLM 5.3 Flash y los subagentes usaban **DeepSeek V4.1 Flash** (`deepseek-v4.1-flash`).
+Los jueces corren por el carril configurado con `factory.py judge` (se guarda en `~/.dsh/factory-judge-lane.json`, fuera del repo): por defecto **Command Code** con **GLM 5.3 Flash** (`z-ai/glm-5.3-flash`), alternable a **DeepSeek V4.1 Flash** (`deepseek/deepseek-v4.1-flash`) o a **OpenCode Go** con `glm-5.3-flash`. `FACTORY_JUDGE_PROVIDER` y `FACTORY_JUDGE_MODEL` ganan por corrida y no hay fallback automático entre proveedores: un carril inválido falla cerrado al arrancar. La configuración histórica documentada usaba GLM 5.3 Flash por OpenCode Go para los jueces, GLM 5.3 Flash en el agente principal y DeepSeek V4.1 Flash en los subagentes.
 
 El modelo del agente principal y el de los subagentes dependen de la configuración de DSH y no quedan fijados por este paquete. La mención de esos modelos describe la configuración registrada, no garantiza que otras combinaciones funcionen ni que hayan recibido la misma validación. Los jueces comparten modelo y proveedor, por lo que sus errores pueden estar correlacionados.
 
@@ -37,7 +39,7 @@ El modelo del agente principal y el de los subagentes dependen de la configuraci
 
 - Linux o macOS con Git, Node.js moderno, Python 3 (usa `fcntl`) y DSH instalado con su preset `standard`. Esta copia usa interfaces internas del DSH instalado: puede necesitar ajustes con otras versiones.
 - Python: `requests` para los jueces; `PyYAML` solo si se usa el archivo de credenciales de DSH en vez de la variable de entorno. `zstd` es opcional para `dsh-usage.py`.
-- Cuenta y credencial propias de OpenCode Go y acceso al modelo `glm-5.3-flash`. La ruta y el modelo están fijados en `factory.py`; no hay proveedor alternativo automático. El uso puede generar cargos.
+- Cuenta y credencial propias del carril de jueces elegido con `factory.py judge`: Command Code (GLM 5.3 Flash o DeepSeek V4.1 Flash) u OpenCode Go (GLM 5.3 Flash). No hay proveedor alternativo automático. El uso puede generar cargos.
 - Un repositorio Git con al menos un commit, y pruebas ejecutables adecuadas al proyecto.
 
 ## Instalación

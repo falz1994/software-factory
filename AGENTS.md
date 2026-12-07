@@ -6,7 +6,7 @@ Este preset amplía el `standard` de DSH con un prompt, un guard de fin de objet
 
 ## Antes de implementar
 
-1. Lee `README.md`, `agent.cordis.yml`, `factory-prompt-v11.js` y las instrucciones del repositorio de destino. Identifica la ruta real a `factory.py`; no presupongas que está en el `PATH`.
+1. Lee `README.md`, `agent.cordis.yml`, `factory-prompt-v30.js` y las instrucciones del repositorio de destino. Identifica la ruta real a `factory.py`; no presupongas que está en el `PATH`.
 2. Inspecciona el proyecto, su estado Git, pruebas y datos relevantes. Preserva cambios ajenos. Selecciona una sola tarea y un `work-id` exclusivo de la sesión; el prompt activo indica el prefijo exigido por los guards. No inventes un ID si el harness no proporciona el identificador de sesión.
 3. Crea `.software-factory/work/<work-id>/contract.json` en el repositorio de trabajo a partir de `contract.example.json`. Usa `version: 1`, el pedido original en `request`, un objetivo, criterios y al menos una prueba por tarea. Los comandos son arrays argv; cada argumento va en un elemento. Los ejemplos contienen rutas ficticias que deben reemplazarse. Si hay UI, adapta la plantilla UI con capturas y generación reales.
 4. Usa siempre la misma raíz y el mismo `work-id`. Verifica los argumentos reales con `python3 <preset>/factory.py --help`:
@@ -28,7 +28,7 @@ Este preset amplía el `standard` de DSH con un prompt, un guard de fin de objet
 
 ## Datos, límites y configuración pendiente
 
-- Las evaluaciones requieren `requests`, credencial de OpenCode Go y acceso a `glm-5.3-flash`. No pruebes enviando material real sin autorización. `OPENCODE_API_KEY` tiene prioridad sobre `~/.dsh/.credentials.yaml`. No imprimas credenciales.
+- Las evaluaciones requieren `requests` y el carril de jueces configurado con `factory.py judge`: por defecto Command Code con `z-ai/glm-5.3-flash` (alternable a `deepseek/deepseek-v4.1-flash`) u OpenCode Go con `glm-5.3-flash`. `FACTORY_JUDGE_PROVIDER` y `FACTORY_JUDGE_MODEL` ganan por corrida; el carril vive en `~/.dsh/factory-judge-lane.json`. No pruebes enviando material real sin autorización. No imprimas credenciales.
 - Revisa la evidencia antes de enviarla: el filtrado de secretos es limitado. Las solicitudes de los jueces y los cambios se guardan en el directorio de trabajo local. No compartas la carpeta de estado sin una revisión específica.
 - Los guards detectan un conjunto limitado de comandos y rutas; no son aislamiento ni garantía de seguridad. Adapta los comandos de despliegue del proyecto y agrega pruebas antes de confiar en su cobertura. No eludas un bloqueo: explica el problema.
 - `data_sources` exige criterios de tipo `data_contract` y `e2e_fixture`; `audit-data` trabaja con las fuentes admitidas. Para datos sensibles usa fixtures sintéticos o anonimizados.

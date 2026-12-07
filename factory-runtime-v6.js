@@ -1,3 +1,4 @@
+import {workerBinding} from './factory-team-runtime-v1.js'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {existsSync,readFileSync} from 'node:fs'
@@ -5,12 +6,12 @@ import {dirname,isAbsolute,join,relative,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 // --- Sesión y plano ---
-export const cwdOf=agent=>agent?.session?.header?.cwd || process.cwd()
-export const root=agent=>agent && !agent.session?.header?.parentSession && !(agent.session?.header?.delegationDepth>0)
+export const cwdOf=agent=>workerBinding(agent)?.repo || agent?.session?.header?.cwd || process.cwd()
+export const root=agent=>!!agent && (!!workerBinding(agent) || (!agent.session?.header?.parentSession && !(agent.session?.header?.delegationDepth>0)))
 
 // Prefijo exclusivo por sesión (s-<hash16>-)
 export function workPrefix(agent){
- const id=agent?.session?.header?.id
+ const id=workerBinding(agent)?.parent_id || agent?.session?.header?.id
  if(!id)return undefined
  return 's-'+createHash('sha256').update(id).digest('hex').slice(0,16)+'-'
 }
@@ -41,6 +42,7 @@ const modes=new WeakMap()
 export function requestMode(text){
  const t=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  if(/^(?:\s*)(espera|detente|para|stop|alto)\b|\b(no continues|no sigas)\b/.test(t))return 'stop'
+ if(/\b(no (?:hagas|realices) cambios|no modifiques|no cambies|solo (?:revisa|revisar|audita|evalua))\b/.test(t))return 'limited'
  if(/\b(implementa|implementes|trabajes en todos|corrige|arregla|construye|overhaul)\b/.test(t)&&!/no (los? |lo )?(trabajes|implementes|ejecutes)/.test(t))return 'work'
  if(/no (los? |lo )?(trabajes|implementes|ejecutes)|solo (te )?(hice|hago) una pregunta|solo (responde|contesta|documenta|anota|agrega|anade)|(?:anad|anade|agrega|anota|registra).{0,60}pendient|(?:dime|explica|recomienda|que recomiendas|que recomeindas|como podemos|como hacemos|cuales|donde esta|done esta|como entro)\b/.test(t))return 'limited'
  return 'work'
@@ -48,6 +50,7 @@ export function requestMode(text){
 export function observe(agent,messages=[]){
  for(const m of messages)if(m.source?.kind==='user'){
   const text=(m.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n')
+  if(/^\s*(?:background job |Current runtime context\.|<goal_|<system-reminder>|This is an automatically generated checkpoint)/.test(text))continue
   modes.set(agent,requestMode(text))
  }
 }
@@ -72,14 +75,34 @@ export function reservedArea(target,cwd){
 
 const repos=new WeakMap()
 export const workRepoOf=agent=>repos.get(agent)||cwdOf(agent)
+// Tokeniza rutas entrecomilladas y operadores comunes; no ejecuta ni expande shell.
+export function commandWords(command){
+ const words=[];let word='',quote='',active=false
+ const flush=()=>{if(active)words.push(word);word='';active=false}
+ const text=String(command)
+ for(let i=0;i<text.length;i++){
+  const c=text[i]
+  if(c==='\\'&&quote!=="'"&&i+1<text.length){word+=text[++i];active=true;continue}
+  if(quote){if(c===quote)quote='';else word+=c;continue}
+  if(c==='"'||c==="'"){quote=c;active=true;continue}
+  if(c===';'||c==='|'||c==='&'||c==='\n'||c==='>'||c==='<'){
+   flush();let op=c
+   if(text[i+1]===c&&['|','&','>','<'].includes(c)){op+=c;i++}
+   words.push(op);continue
+  }
+  if(/\s/.test(c)){flush();continue}
+  word+=c;active=true
+ }
+ flush();return words
+}
 export function executionContext(execution){
  const agent=execution.agent,base=cwdOf(agent),args=execution.arguments||{}
  let dir=resolve(base,args.workdir||base)
  if(execution.name==='bash'){
-  const cd=(args.command||'').match(/^\s*cd\s+["']?([^\s"';&]+)["']?\s*&&/)
-  if(cd)dir=resolve(dir,cd[1])
-  const repo=(args.command||'').match(/--repo(?:=|\s+)["']?([^\s"';&]+)/)
-  if(repo)dir=resolve(dir,repo[1].replace(/\$\{?PWD\}?/,dir))
+  const words=commandWords(args.command||'')
+  if(words[0]==='cd'&&words[1]&&['&&',';'].includes(words[2]))dir=resolve(dir,words[1])
+  const index=words.indexOf('--repo'),repo=index>=0?words[index+1]:words.find(w=>w.startsWith('--repo='))?.slice(7)
+  if(repo)dir=resolve(dir,repo.replace(/\$\{?PWD\}?/g,dir))
  }else if(args.file_path||args.path){dir=dirname(resolve(base,args.file_path||args.path))}
  let probe=dir
  while(!existsSync(probe)&&dirname(probe)!==probe)probe=dirname(probe)

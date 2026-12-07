@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "planning_version": 20,
+  "delivery_id": "DOC-RESULTADO",
+  "request": "Pedido literal de corrección documental.",
+  "objective": "Corregir una guía no operativa sin cambiar funcionalidad.",
+  "preservation_mode": "light",
+  "light_reason": "Solo cambia texto informativo; sustituir por el motivo concreto.",
+  "light_paths": [
+    "docs/guia.md"
+  ],
+  "tasks": [
+    {
+      "id": "DOC-1",
+      "review_profile": "focused",
+      "risk_level": "low",
+      "risk_reason": "Texto informativo sin efecto en ejecución, instrucciones de agentes ni despliegue.",
+      "criteria": [
+        {
+          "id": "DOC-C1",
+          "text": "La guía incluye el objetivo acordado; sustituir el criterio y la comprobación por el caso real.",
+          "evidence_tests": [
+            0
+          ]
+        }
+      ],
+      "tests": [
+        [
+          "python3",
+          "-c",
+          "from pathlib import Path; assert \"Objetivo\" in Path(\"docs/guia.md\").read_text()"
+        ]
+      ],
+      "ui": false
+    }
+  ]
+}

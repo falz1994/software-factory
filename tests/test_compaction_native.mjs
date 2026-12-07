@@ -1,0 +1,37 @@
+import {execFileSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+const runtimeRoot=process.env.DSH_RUNTIME_ROOT;
+if(!runtimeRoot){console.log('SKIP: define DSH_RUNTIME_ROOT para apuntar al runtime activo de DSH');process.exit(0)}
+const root=join(runtimeRoot,'node_modules','@deepseek-ai')+'/';
+const {Context,Service}=await import(root+'cordis/lib/index.js');
+const {Session}=await import(root+'dsh-session/lib/index.js');
+const {SessionProjectionRegistry}=await import(root+'dsh-session-projection/lib/index.js');
+const {TokenMeter}=await import(root+'dsh-token-meter/lib/index.js');
+const {BasicCompactionEngine}=await import(root+'dsh-compaction-basic/lib/index.js');
+const p=process.env.DSH_COMPACTION_FIXTURE;
+if(!p){console.log('SKIP: define DSH_COMPACTION_FIXTURE para probar replay en memoria');process.exit(0)}
+const rows=execFileSync('zstd',['-dc',p],{maxBuffer:50*1024*1024,encoding:'utf8'}).trim().split('\n').map(JSON.parse);
+const ses=Session.create('compact-simulation',rows.slice(1));
+const ctx=new Context();await ctx.plugin(SessionProjectionRegistry);await ctx.plugin(TokenMeter);const meter=ctx.tokenMeter;
+console.log('before',meter.measure(ses).totalTokens,'nodes',ses.surface.nodes.length);
+class FakeSessions extends Service { constructor(ctx){super(ctx,'sessions')} async flush(){} }; await ctx.plugin(FakeSessions);
+const engine=new BasicCompactionEngine(ctx,{auto:false,thresholdRatio:.2,retainRatio:.05});
+engine.summarize=async()=>({summary:[{type:'text',text:'Pendiente activo T-71, conservar reserva, pruebas, bloqueos, no desplegar hasta aprobar. Estado de prueba simulado.'}],provider:'mock',model:'mock'});
+const agent={session:ses,runMaintenance:async fn=>fn(new AbortController().signal)};
+const result=await engine.compactNow(agent,new AbortController().signal);
+assert.ok(result);assert.ok(meter.measure(ses).totalTokens<200000);assert.equal(ses.snapshotEvents().filter(x=>x.type==='compaction/summary').length,1);console.log('manual compactó:',meter.measure(ses).totalTokens);
+class FakeLlm extends Service {constructor(ctx){super(ctx,'llm')} imageRequestPricing(){return undefined} async resolveModelInfo(){return {context:{contextWindow:1000000}}}};await ctx.plugin(FakeLlm);
+const autoSession=Session.create('compact-auto',rows.slice(1));autoSession.append('turn/start',{turn:3});
+const before=meter.measure(autoSession).totalTokens;
+const autoResult=await engine.compactIfNeeded({session:autoSession},'pressure',new AbortController().signal);
+assert.ok(autoResult);assert.ok(before>=200000);assert.ok(meter.measure(autoSession).totalTokens<200000);assert.equal(autoSession.snapshotEvents().filter(x=>x.type==='compaction/summary').length,1);
+const again=await engine.compactIfNeeded({session:autoSession},'pressure',new AbortController().signal);assert.equal(again,null);
+console.log('automática:',before,'→',meter.measure(autoSession).totalTokens,'tokens estimados; no repite debajo del umbral');
+const failureSession=Session.create('compact-failure',rows.slice(1));failureSession.append('turn/start',{turn:3});
+const countBefore=meter.measure(failureSession).totalTokens;
+engine.summarize=async()=>{throw new Error('summarizer-fallido-simulado')};
+await assert.rejects(engine.compactIfNeeded({session:failureSession},'pressure',new AbortController().signal),/summarizer-fallido-simulado/);
+assert.equal(meter.measure(failureSession).totalTokens,countBefore);
+assert.equal(failureSession.snapshotEvents().filter(x=>x.type==='compaction/summary').length,0);
+console.log('fallo del resumen: historial conservado');
